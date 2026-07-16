@@ -1,0 +1,55 @@
+{
+  "features": {
+    "cli": [
+      "⚡ Blazing fast — built for performance",
+      "🎨 Beautiful output formatting",
+      "🔧 Highly configurable via flags and config file",
+      "📦 Single-binary distribution",
+      "🧪 Comprehensive test coverage"
+    ],
+    "webapp": [
+      "🚀 Modern, responsive UI",
+      "🔐 Secure authentication and authorisation",
+      "⚡ Real-time updates via WebSockets",
+      "📊 Built-in analytics dashboard",
+      "🌍 Internationalisation support"
+    ],
+    "library": [
+      "🎯 Type-safe API with full TypeScript support",
+      "📦 Tree-shakeable for minimal bundle impact",
+      "🔌 Plugin architecture",
+      "📚 Extensive documentation with examples",
+      "🧪 100% test coverage"
+    ],
+    "mobile": [
+      "📱 Native performance on iOS and Android",
+      "🔔 Push notifications support",
+      "💾 Offline-first data sync",
+      "🎨 Themeable with dark mode",
+      "🔒 Biometric authentication"
+    ],
+    "api": [
+      "🚀 High-throughput REST and GraphQL endpoints",
+      "🔐 OAuth 2.0 and JWT authentication",
+      "📊 Built-in rate limiting and caching",
+      "📚 OpenAPI/Swagger documentation",
+      "🐳 Docker-ready deployment"
+    ],
+    "ml": [
+      "🧠 State-of-the-art model accuracy",
+      "⚡ Optimised for inference latency",
+      "📊 Built-in evaluation metrics",
+      "🔄 Easy fine-tuning on custom data",
+      "🐳 Containerised serving infrastructure"
+    ]
+  },
+  "install_cmds": {
+    "Python": "pip install {name}",
+    "JavaScript": "npm install {name}",
+    "TypeScript": "npm install {name}",
+    "Go": "go get github.com/yourusername/{name}",
+    "Rust": "cargo add {name}",
+    "Java": "mvn install:install-file -Dfile={name}.jar",
+    "Ruby": "gem install {name}"
+  }
+}

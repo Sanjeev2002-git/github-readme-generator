@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI GitHub README Advisor</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'SF Mono', 'Monaco', 'Cascadia Code', monospace; background: #0d1117; color: #c9d1d9; padding: 20px; min-height: 100vh; }
+    .container { max-width: 1300px; margin: 0 auto; }
+    header { text-align: center; padding: 24px 0 28px; }
+    header h1 { font-size: 28px; color: #58a6ff; margin-bottom: 4px; }
+    header p { color: #8b949e; font-size: 14px; }
+
+    .panel { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 24px; margin-bottom: 16px; }
+    .panel h2 { color: #58a6ff; font-size: 16px; margin-bottom: 14px; font-family: -apple-system, sans-serif; }
+
+    .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 14px; }
+    label { display: block; font-size: 11px; color: #8b949e; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 5px; font-family: -apple-system, sans-serif; }
+    select, input, textarea { width: 100%; padding: 9px 12px; border: 1px solid #30363d; border-radius: 6px; font-size: 14px; color: #c9d1d9; background: #0d1117; font-family: 'SF Mono', monospace; }
+    select:focus, input:focus, textarea:focus { outline: none; border-color: #58a6ff; box-shadow: 0 0 0 3px rgba(88, 166, 255, 0.1); }
+    textarea { min-height: 80px; resize: vertical; }
+
+    .type-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin-bottom: 14px; }
+    .type-card { padding: 12px 8px; background: #0d1117; border: 1px solid #30363d; border-radius: 6px; cursor: pointer; text-align: center; }
+    .type-card:hover { background: #161b22; border-color: #58a6ff; }
+    .type-card.selected { background: #1f6feb22; border-color: #58a6ff; }
+    .type-card .ic { font-size: 22px; margin-bottom: 3px; }
+    .type-card .nm { font-size: 12px; color: #c9d1d9; font-family: -apple-system, sans-serif; }
+
+    .stack-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+    .stack-chip { padding: 5px 12px; background: #21262d; border: 1px solid #30363d; border-radius: 18px; cursor: pointer; font-size: 12px; color: #8b949e; font-family: -apple-system, sans-serif; }
+    .stack-chip:hover { background: #30363d; }
+    .stack-chip.selected { background: #1f6feb; color: white; border-color: #1f6feb; }
+
+    button.gen-btn { width: 100%; padding: 12px; background: #238636; color: white; border: 1px solid #2ea043; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 600; margin-top: 10px; font-family: -apple-system, sans-serif; }
+    button.gen-btn:hover { background: #2ea043; }
+
+    .processing { text-align: center; padding: 40px; color: #58a6ff; }
+    .gear { font-size: 50px; animation: spin 1.5s linear infinite; display: inline-block; }
+    @keyframes spin { 0% { transform: rotate(0); } 100% { transform: rotate(360deg); } }
+
+    .preview-container { display: grid; grid-template-columns: 1fr; gap: 16px; }
+
+    .markdown-output { background: #0d1117; border: 1px solid #30363d; border-radius: 6px; padding: 20px 24px; max-height: 600px; overflow-y: auto; font-family: 'SF Mono', monospace; font-size: 13px; line-height: 1.6; color: #c9d1d9; white-space: pre-wrap; word-wrap: break-word; }
+
+    .rendered-output { background: #0d1117; border: 1px solid #30363d; border-radius: 6px; padding: 24px 30px; max-height: 600px; overflow-y: auto; font-family: -apple-system, sans-serif; color: #c9d1d9; line-height: 1.6; }
+    .rendered-output h1 { color: #f0f6fc; font-size: 30px; padding-bottom: 8px; border-bottom: 1px solid #30363d; margin-bottom: 12px; }
+    .rendered-output h2 { color: #f0f6fc; font-size: 22px; padding-bottom: 6px; border-bottom: 1px solid #30363d; margin: 22px 0 10px; }
+    .rendered-output h3 { color: #f0f6fc; font-size: 16px; margin: 16px 0 6px; }
+    .rendered-output p { margin-bottom: 12px; color: #c9d1d9; }
+    .rendered-output code { background: #6e768166; padding: 2px 6px; border-radius: 4px; font-family: 'SF Mono', monospace; font-size: 85%; }
+    .rendered-output pre { background: #161b22; padding: 14px 16px; border-radius: 6px; overflow-x: auto; margin-bottom: 12px; }
+    .rendered-output pre code { background: none; padding: 0; font-size: 13px; }
+    .rendered-output ul, .rendered-output ol { padding-left: 24px; margin-bottom: 12px; }
+    .rendered-output li { margin-bottom: 4px; }
+    .rendered-output a { color: #58a6ff; text-decoration: none; }
+    .badge-row img { margin-right: 4px; height: 20px; }
+
+    .tab-row { display: flex; gap: 4px; margin-bottom: 12px; border-bottom: 1px solid #30363d; }
+    .tab { padding: 8px 16px; background: transparent; border: none; color: #8b949e; cursor: pointer; font-family: -apple-system, sans-serif; font-size: 13px; border-bottom: 2px solid transparent; }
+    .tab.active { color: #58a6ff; border-bottom-color: #f78166; }
+    .tab:hover { color: #c9d1d9; }
+
+    .action-row { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+    .action-btn { padding: 8px 14px; background: #21262d; border: 1px solid #30363d; color: #c9d1d9; border-radius: 6px; cursor: pointer; font-size: 13px; font-family: -apple-system, sans-serif; }
+    .action-btn:hover { background: #30363d; border-color: #58a6ff; }
+
+    .empty-state { text-align: center; padding: 50px 20px; color: #8b949e; }
+    .empty-state .icon { font-size: 50px; margin-bottom: 12px; opacity: 0.5; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>📘 AI GitHub README Advisor</h1>
+      
+    </header>
+
+    <div class="panel">
+      <h2>⚙️ Project Details</h2>
+      <div class="form-row">
+        <div>
+          <label>Project Name</label>
+          <input type="text" id="projName" value="awesome-project" />
+        </div>
+        <div>
+          <label>Primary Language</label>
+          <select id="lang">
+            <option value="JavaScript">JavaScript</option>
+            <option value="TypeScript">TypeScript</option>
+            <option value="Python" selected>Python</option>
+            <option value="Go">Go</option>
+            <option value="Rust">Rust</option>
+            <option value="Java">Java</option>
+            <option value="Ruby">Ruby</option>
+            <option value="C++">C++</option>
+          </select>
+        </div>
+        <div>
+          <label>License</label>
+          <select id="license">
+            <option value="MIT" selected>MIT</option>
+            <option value="Apache-2.0">Apache 2.0</option>
+            <option value="GPL-3.0">GPL 3.0</option>
+            <option value="BSD-3-Clause">BSD 3-Clause</option>
+            <option value="Unlicense">Unlicense</option>
+          </select>
+        </div>
+      </div>
+
+      <label>Brief Description</label>
+      <textarea id="description" placeholder="One-line description of what your project does...">A blazing-fast CLI tool that converts markdown to beautiful PDF documents with custom themes.</textarea>
+
+      <label style="margin-top:14px;">Project Type</label>
+      <div class="type-grid" id="types">
+        <div class="type-card" data-type="cli"><div class="ic">⌨️</div><div class="nm">CLI Tool</div></div>
+        <div class="type-card selected" data-type="webapp"><div class="ic">🌐</div><div class="nm">Web App</div></div>
+        <div class="type-card" data-type="library"><div class="ic">📦</div><div class="nm">Library</div></div>
+        <div class="type-card" data-type="mobile"><div class="ic">📱</div><div class="nm">Mobile App</div></div>
+        <div class="type-card" data-type="api"><div class="ic">🔌</div><div class="nm">API Service</div></div>
+        <div class="type-card" data-type="ml"><div class="ic">🤖</div><div class="nm">ML Model</div></div>
+      </div>
+
+      <label>Tech Stack (pick all that apply)</label>
+      <div class="stack-chips" id="stacks">
+        <span class="stack-chip" data-st="react">React</span>
+        <span class="stack-chip" data-st="vue">Vue</span>
+        <span class="stack-chip" data-st="nodejs">Node.js</span>
+        <span class="stack-chip" data-st="express">Express</span>
+        <span class="stack-chip" data-st="django">Django</span>
+        <span class="stack-chip" data-st="flask">Flask</span>
+        <span class="stack-chip" data-st="fastapi">FastAPI</span>
+        <span class="stack-chip" data-st="postgres">PostgreSQL</span>
+        <span class="stack-chip" data-st="mongodb">MongoDB</span>
+        <span class="stack-chip" data-st="redis">Redis</span>
+        <span class="stack-chip" data-st="docker">Docker</span>
+        <span class="stack-chip" data-st="aws">AWS</span>
+        <span class="stack-chip" data-st="tailwind">Tailwind</span>
+      </div>
+
+      <button class="gen-btn" id="genBtn">🚀 Generate README</button>
+    </div>
+
+    <div id="output">
+      <div class="panel">
+        <div class="empty-state">
+          <div class="icon">📄</div>
+          <p>Fill in the project details above. Your README will appear here.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let selectedType = 'webapp';
+    let selectedStack = new Set();
+
+    document.querySelectorAll('#types .type-card').forEach(c => c.addEventListener('click', () => {
+      document.querySelectorAll('#types .type-card').forEach(x => x.classList.remove('selected'));
+      c.classList.add('selected');
+      selectedType = c.dataset.type;
+    }));
+    document.querySelectorAll('#stacks .stack-chip').forEach(c => c.addEventListener('click', () => {
+      const s = c.dataset.st;
+      if (selectedStack.has(s)) { selectedStack.delete(s); c.classList.remove('selected'); }
+      else { selectedStack.add(s); c.classList.add('selected'); }
+    }));
+
+    // === README GENERATION ===
+    function generateReadme(name, desc, type, lang, stack, license) {
+      const sections = [];
+
+      // Title
+      sections.push(`# ${name}`);
+      sections.push('');
+
+      // Badges
+      const badges = [
+        `![License](https://img.shields.io/badge/license-${license.replace(/\s/g, '%20')}-blue.svg)`,
+        `![Language](https://img.shields.io/badge/${lang.toLowerCase()}-${lang}-yellow.svg)`,
+        `![Build](https://img.shields.io/badge/build-passing-brightgreen.svg)`,
+        `![Version](https://img.shields.io/badge/version-1.0.0-orange.svg)`,
+      ];
+      sections.push(badges.join(' '));
+      sections.push('');
+
+      // Description
+      sections.push(`> ${desc}`);
+      sections.push('');
+
+      // Table of contents
+      sections.push('## 📋 Table of Contents');
+      sections.push('');
+      const toc = ['Features', 'Installation', 'Usage', 'Configuration', 'Contributing', 'License'];
+      toc.forEach(t => sections.push(`- [${t}](#${t.toLowerCase()})`));
+      sections.push('');
+
+      // Features
+      sections.push('## ✨ Features');
+      sections.push('');
+      const features = {
+        cli: ['⚡ Blazing fast — built for performance', '🎨 Beautiful output formatting', '🔧 Highly configurable via flags and config file', '📦 Single-binary distribution', '🧪 Comprehensive test coverage'],
+        webapp: ['🚀 Modern, responsive UI', '🔐 Secure authentication and authorisation', '⚡ Real-time updates via WebSockets', '📊 Built-in analytics dashboard', '🌍 Internationalisation support'],
+        library: ['🎯 Type-safe API with full TypeScript support', '📦 Tree-shakeable for minimal bundle impact', '🔌 Plugin architecture', '📚 Extensive documentation with examples', '🧪 100% test coverage'],
+        mobile: ['📱 Native performance on iOS and Android', '🔔 Push notifications support', '💾 Offline-first data sync', '🎨 Themeable with dark mode', '🔒 Biometric authentication'],
+        api: ['🚀 High-throughput REST and GraphQL endpoints', '🔐 OAuth 2.0 and JWT authentication', '📊 Built-in rate limiting and caching', '📚 OpenAPI/Swagger documentation', '🐳 Docker-ready deployment'],
+        ml: ['🧠 State-of-the-art model accuracy', '⚡ Optimised for inference latency', '📊 Built-in evaluation metrics', '🔄 Easy fine-tuning on custom data', '🐳 Containerised serving infrastructure']
+      };
+      (features[type] || features.webapp).forEach(f => sections.push(`- ${f}`));
+      sections.push('');
+
+      // Installation
+      sections.push('## 📦 Installation');
+      sections.push('');
+      const installCmds = {
+        Python: '```bash\npip install ' + name + '\n```',
+        JavaScript: '```bash\nnpm install ' + name + '\n```',
+        TypeScript: '```bash\nnpm install ' + name + '\n```',
+        Go: '```bash\ngo get github.com/yourusername/' + name + '\n```',
+        Rust: '```bash\ncargo add ' + name + '\n```',
+        Java: '```xml\n<dependency>\n  <groupId>com.example</groupId>\n  <artifactId>' + name + '</artifactId>\n  <version>1.0.0</version>\n</dependency>\n```',
+        Ruby: '```bash\ngem install ' + name + '\n```',
+        'C++': '```bash\nvcpkg install ' + name + '\n```'
+      };
+      sections.push(installCmds[lang] || installCmds.Python);
+      sections.push('');
+
+      // Or from source
+      sections.push('Or clone and build from source:');
+      sections.push('');
+      sections.push('```bash');
+      sections.push(`git clone https://github.com/yourusername/${name}.git`);
+      sections.push(`cd ${name}`);
+      const buildCmds = {
+        Python: 'pip install -r requirements.txt',
+        JavaScript: 'npm install && npm run build',
+        TypeScript: 'npm install && npm run build',
+        Go: 'go build',
+        Rust: 'cargo build --release',
+        Java: 'mvn clean install',
+        Ruby: 'bundle install'
+      };
+      sections.push(buildCmds[lang] || buildCmds.Python);
+      sections.push('```');
+      sections.push('');
+
+      // Usage
+      sections.push('## 🚀 Usage');
+      sections.push('');
+      const usageExamples = {
+        cli: { Python: `\`\`\`bash\n${name} --input file.md --output result.pdf --theme dracula\n\`\`\``, JavaScript: `\`\`\`bash\n${name} --input file.md --output result.pdf --theme dracula\n\`\`\`` },
+        webapp: { default: `\`\`\`bash\nnpm run dev\n# Open http://localhost:3000\n\`\`\`` },
+        library: {
+          Python: `\`\`\`python\nfrom ${name.replace(/-/g, '_')} import Client\n\nclient = Client(api_key='your-key')\nresult = client.process(input_data)\nprint(result)\n\`\`\``,
+          JavaScript: `\`\`\`javascript\nimport { Client } from '${name}';\n\nconst client = new Client({ apiKey: 'your-key' });\nconst result = await client.process(inputData);\nconsole.log(result);\n\`\`\``
+        },
+        api: { default: `\`\`\`bash\n# Start the server\n${lang === 'Python' ? 'uvicorn main:app --reload' : 'npm run start'}\n\n# Make a request\ncurl -X POST http://localhost:8000/api/v1/process \\\n  -H "Content-Type: application/json" \\\n  -d '{"input": "example"}'\n\`\`\`` }
+      };
+      const usage = (usageExamples[type] && (usageExamples[type][lang] || usageExamples[type].default)) || `\`\`\`\n# Usage example\n\`\`\``;
+      sections.push(usage);
+      sections.push('');
+
+      // Configuration
+      sections.push('## ⚙️ Configuration');
+      sections.push('');
+      sections.push(`Configuration via environment variables or \`.env\` file:`);
+      sections.push('');
+      sections.push('```env');
+      sections.push('# Required');
+      sections.push('API_KEY=your-api-key');
+      sections.push('');
+      sections.push('# Optional');
+      sections.push('LOG_LEVEL=info');
+      sections.push('PORT=3000');
+      sections.push('```');
+      sections.push('');
+
+      // Tech stack
+      if (stack.size > 0) {
+        sections.push('## 🛠️ Tech Stack');
+        sections.push('');
+        Array.from(stack).forEach(s => sections.push(`- **${s.charAt(0).toUpperCase() + s.slice(1)}**`));
+        sections.push('');
+      }
+
+      // Contributing
+      sections.push('## 🤝 Contributing');
+      sections.push('');
+      sections.push('Contributions are welcome! Please follow these steps:');
+      sections.push('');
+      sections.push('1. Fork the repository');
+      sections.push('2. Create your feature branch (`git checkout -b feature/AmazingFeature`)');
+      sections.push('3. Commit your changes (`git commit -m \'Add some AmazingFeature\'`)');
+      sections.push('4. Push to the branch (`git push origin feature/AmazingFeature`)');
+      sections.push('5. Open a Pull Request');
+      sections.push('');
+
+      // License
+      sections.push('## 📄 License');
+      sections.push('');
+      sections.push(`This project is licensed under the ${license} License - see the [LICENSE](LICENSE) file for details.`);
+      sections.push('');
+
+      // Acknowledgements
+      sections.push('## 🙏 Acknowledgements');
+      sections.push('');
+      sections.push('- Inspired by the open-source community');
+      sections.push('- Thanks to all [contributors](https://github.com/yourusername/' + name + '/graphs/contributors)');
+      sections.push('');
+
+      sections.push('---');
+      sections.push(`Made with ❤️ by [Your Name](https://github.com/yourusername)`);
+
+      return sections.join('\n');
+    }
+
+    function escape(s) { const d = document.createElement('div'); d.textContent = s||''; return d.innerHTML; }
+
+    // Simple markdown → HTML renderer
+    function renderMarkdown(md) {
+      let html = md;
+      // Code blocks
+      html = html.replace(/```(\w+)?\n([\s\S]*?)```/g, (m, lang, code) => `<pre><code>${escape(code)}</code></pre>`);
+      // Headers
+      html = html.replace(/^### (.*)$/gm, '<h3>$1</h3>');
+      html = html.replace(/^## (.*)$/gm, '<h2>$1</h2>');
+      html = html.replace(/^# (.*)$/gm, '<h1>$1</h1>');
+      // Bold
+      html = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+      // Inline code
+      html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+      // Images (badges)
+      html = html.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '<img src="$2" alt="$1" />');
+      // Links
+      html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
+      // Blockquote
+      html = html.replace(/^> (.*)$/gm, '<blockquote>$1</blockquote>');
+      // Lists
+      html = html.replace(/^- (.*)$/gm, '<li>$1</li>');
+      html = html.replace(/(<li>.*<\/li>\n?)+/g, m => '<ul>' + m + '</ul>');
+      // Numbered lists
+      html = html.replace(/^\d+\. (.*)$/gm, '<li>$1</li>');
+      // Paragraphs (basic)
+      html = html.split('\n\n').map(p => {
+        if (p.match(/^<(h\d|ul|ol|pre|blockquote)/)) return p;
+        if (p.trim() === '') return '';
+        if (p.includes('![') && p.includes(')')) return '<div class="badge-row">' + p + '</div>';
+        return '<p>' + p.replace(/\n/g, ' ') + '</p>';
+      }).join('\n');
+      return html;
+    }
+
+    document.getElementById('genBtn').addEventListener('click', () => {
+      const name = document.getElementById('projName').value.trim() || 'awesome-project';
+      const desc = document.getElementById('description').value.trim();
+      const lang = document.getElementById('lang').value;
+      const license = document.getElementById('license').value;
+
+      const output = document.getElementById('output');
+      output.innerHTML = `<div class="panel"><div class="processing"><div class="gear">⚙️</div><h3 style="color:#58a6ff; margin-top:14px; font-family:-apple-system, sans-serif;">Generating README...</h3></div></div>`;
+
+      setTimeout(() => {
+        const md = generateReadme(name, desc, selectedType, lang, selectedStack, license);
+        renderOutput(md);
+      }, 800);
+    });
+
+    let currentMarkdown = '';
+    let currentTab = 'preview';
+
+    function renderOutput(md) {
+      currentMarkdown = md;
+      const html = `
+        <div class="panel">
+          <div class="tab-row">
+            <button class="tab ${currentTab==='preview' ? 'active' : ''}" data-tab="preview">📖 Preview</button>
+            <button class="tab ${currentTab==='markdown' ? 'active' : ''}" data-tab="markdown">📝 Markdown Source</button>
+          </div>
+          <div id="content">
+            ${currentTab === 'preview' ? `<div class="rendered-output">${renderMarkdown(md)}</div>` : `<div class="markdown-output">${escape(md)}</div>`}
+          </div>
+          <div class="action-row">
+            <button class="action-btn" id="copyBtn">📋 Copy Markdown</button>
+            <button class="action-btn" id="downloadBtn">💾 Download README.md</button>
+          </div>
+        </div>
+      `;
+      document.getElementById('output').innerHTML = html;
+
+      document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', e => {
+        currentTab = e.target.dataset.tab;
+        renderOutput(currentMarkdown);
+      }));
+      document.getElementById('copyBtn').addEventListener('click', () => {
+        navigator.clipboard.writeText(currentMarkdown);
+        document.getElementById('copyBtn').textContent = '✓ Copied!';
+        setTimeout(() => { document.getElementById('copyBtn').textContent = '📋 Copy Markdown'; }, 1500);
+      });
+      document.getElementById('downloadBtn').addEventListener('click', () => {
+        const blob = new Blob([currentMarkdown], { type: 'text/markdown' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = 'README.md';
+        link.click();
+      });
+    }
+  </script>
+</body>
+</html>
